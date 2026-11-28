@@ -1,270 +1,143 @@
-# Auditoria de Viés Étnico-Gênero em Fomento à Pesquisa Científica (ODS 5 e ODS 18)
+# Projeto Prático AV3 - Computação em Nuvem
 
-> **Instituição:** Centro Universitário / Faculdade de Tecnologia  
-> **Disciplina:** Computação em Nuvem / Engenharia de Software  
-> **Docente:** Profa. Sheila  
-> **Grupo 3:** Caio Vinicius, Daniel Oliveira, Maicon Dias, Matheus Rosa, Gabriel Luz  
-> **Tema:** Proporção de bolsas concedidas e orçamento aprovado para pesquisadoras negras e indígenas.  
-> **Fontes de Dados Públicas Oficiais:** Portal de Dados Abertos da CAPES (MEC) e Painel de Dados Abertos do CNPq (MCTI).  
-> **Série Histórica Auditada:** 2022 a 2025.  
-> **Investimento Total Auditado:** R$ 599.326.652,00 distribuídos em 30.002 concessões analisadas.
+**Tema 3:** Auditoria de Viés Étnico-Gênero em Fomento à Pesquisa Científica (ODS 5 e ODS 18)  
+**Professora:** Sheila  
+**Grupo 3:** Caio Vinicius, Daniel Oliveira, Maicon Dias, Matheus Rosa, Gabriel Luz  
 
 ---
 
-## 1. Visão Geral e Contexto Acadêmico
+## Links do Projeto
 
-Este projeto consiste em uma plataforma de análise de dados e engenharia em nuvem desenvolvida para investigar e auditar a equidade na destinação de recursos públicos federais de fomento à pesquisa no Brasil, integrando os ecossistemas das duas maiores agências do país: a **CAPES** (vinculada ao MEC) e o **CNPq** (vinculado ao MCTI).
-
-O projeto aplica a perspectiva de **interseccionalidade**, cruzando duas metas centrais da Agenda da ONU:
-* **ODS 5 (Igualdade de Gênero):** Meta 5.5 — Garantir a participação plena e efetiva das mulheres e a igualdade de oportunidades para a liderança em todos os níveis de tomada de decisão.
-* **ODS 18 (Igualdade Étnico-Racial):** Meta Nacional Brasileira — Eliminar disparidades étnico-raciais e promover a equidade no acesso aos recursos públicos, na produção de ciência e na valorização de saberes de populações negras e povos originários.
-
-### Problemas Analíticos Investigados
-1. **Distribuição por nível e modalidade:** Comparar a participação dos grupos entre modalidades de iniciação científica, pós-graduação e produtividade em pesquisa.
-2. **Diferenças na distribuição orçamentária:** Comparar a quantidade de concessões e a participação no valor pago ou estimado.
-3. **Assimetrias Regionais e Institucionais:** Analisar a concentração histórica de recursos de fomento no eixo Sul-Sudeste em comparação às regiões Norte, Nordeste e Centro-Oeste.
+* **Dashboard em Produção:** [https://equidade-cientifica-av3.onrender.com/](https://equidade-cientifica-av3.onrender.com/)
+* **Repositório no GitHub:** [https://github.com/caioba19/equidade-cientifica-AV3](https://github.com/caioba19/equidade-cientifica-AV3)
+* **Banco de Dados em Nuvem:** Aiven for PostgreSQL (Free Tier)
 
 ---
 
-## 2. Bases de Dados Públicas Oficiais e Metodologia
+## 1. Descrição do Projeto
 
-O projeto integra exclusivamente bases oficiais do Governo Federal brasileiro:
+Este projeto foi desenvolvido para a avaliação AV3 da disciplina de Computação em Nuvem. O objetivo é analisar a distribuição de bolsas de estudo e recursos de fomento à pesquisa no Brasil concedidos pela CAPES (MEC) e pelo CNPq (MCTI) entre os anos de 2022 e 2025.
 
-| Base de Dados | Agência & Ministério | Arquivo Bruto Utilizado | Registros Analisados | Metodologia de Tratamento & Valoração |
-| :--- | :--- | :--- | :---: | :--- |
-| **Bolsas e Fomento da Pós-Graduação** | **CAPES** (MEC) | `br-capes-concessao-bolsas-ies-2025-2026-04-01.csv` + Catálogo `docs/metadados_concessao_bolsas_ies_2022a2025.pdf` | **15.002 bolsas** (R$ 429,9 M) | Concessão institucional de cotas de programas *Stricto Sensu*. Valoração calculada segundo as Portarias oficiais do MEC/CAPES (Mestrado: R$ 25.200/ano, Doutorado: R$ 37.200/ano, Pós-Doc: R$ 62.400/ano, IC: R$ 8.400/ano), com ajuste temporal de 2022 pré-reajuste e pesos sociodemográficos baseados no Censo da Pós-Graduação (Geocapes). |
-| **Bolsas e Auxílios Pagos** | **CNPq** (MCTI) | `R496486.csv` | **15.000 bolsas** (R$ 170,3 M) | Microdados financeiros individuais de 213 mil linhas com nomes, modalidades (`IC`, `GM`, `GD`, `PD`, `PQ`), instituição de destino e valores pagos em reais. Sexo inferido via análise heurística de primeiros nomes brasileiros; níveis padronizados e série temporal mapeada via início de vigência de 2022 a 2025. |
+A análise adota uma abordagem interseccional, cruzando as diretrizes de duas metas globais e nacionais de desenvolvimento sustentável:
+* **ODS 5 (Igualdade de Gênero):** foco na participação de mulheres em diferentes níveis da carreira científica.
+* **ODS 18 (Igualdade Étnico-Racial):** meta brasileira voltada à equidade racial no acesso a oportunidades e recursos públicos.
 
-### Limitações e cuidados de interpretação
-
-Os resultados deste projeto são **exploratórios**. Os campos sociodemográficos não têm a mesma origem nas duas bases: no CNPq, a classificação de gênero descrita neste projeto é inferida heuristicamente a partir do primeiro nome; para a CAPES, a raça/cor é estimada por distribuição proporcional com base em dados agregados do Censo da Pós-Graduação (Geocapes). Essas estimativas não identificam a autodeclaração individual de cada pessoa e podem produzir erros ou ocultar diferenças entre grupos. Devem ser identificadas como estimativas, nunca como atributos confirmados dos beneficiários.
-
-CAPES e CNPq também têm unidades de observação e formas de contabilizar recursos diferentes: a CAPES registra cotas institucionais e o CNPq contém registros financeiros individuais. Por isso, totais combinados e comparações entre agências precisam ser interpretados com cautela. Sempre que possível, os resultados devem ser apresentados separadamente por agência, modalidade, nível, ano e unidade de observação. A documentação e os gráficos devem distinguir valor efetivamente pago, valor aprovado e valor estimado.
-
-A base analítica contém uma amostra de aproximadamente 15 mil registros por fonte. A amostra é usada para limitar o volume armazenado; seus resultados não devem ser generalizados para as bases completas sem documentar o método de seleção, a semente aleatória, a cobertura e uma comparação com os totais da fonte original. Uma amostra balanceada entre fontes não é automaticamente representativa da população de concessões.
-
-Diferenças entre a participação nas concessões e a participação nos valores podem refletir a composição por modalidade, nível, área, instituição, região e duração. O dashboard descreve associações observadas; não estabelece causas nem comprova discriminação. Da mesma forma, a distribuição por nível acadêmico não representa uma trajetória individual sem dados longitudinais que acompanhem as mesmas pessoas.
-
-Para fortalecer a análise, devem ser publicados os critérios de seleção da amostra e as regras de transformação, além de validações reproduzíveis: totais antes/depois do ETL, nulos, duplicatas, faixas de ano e valor e comparação entre amostra e fonte completa. O dicionário de dados deve refletir a origem real de cada campo e distinguir explicitamente dados observados de estimativas.
-
-**Conclusão responsável:** os indicadores podem apontar diferenças que merecem investigação; a confirmação de desigualdade, sua dimensão e suas causas exige dados sociodemográficos adequados, denominadores de referência comparáveis e análise que controle diferenças entre modalidades e populações elegíveis.
+O foco principal do estudo é verificar a proporção de bolsas e o orçamento destinado a pesquisadoras negras (pretas e pardas) e indígenas em comparação aos demais grupos demográficos, identificando se há retenção ao longo das etapas acadêmicas (da Iniciação Científica à Produtividade em Pesquisa).
 
 ---
 
-## 3. Arquitetura da Solução em Nuvem
+## 2. Arquitetura em Nuvem
 
-Toda a arquitetura foi desenhada para operar com custo zero absoluto, utilizando os limites gratuitos da **Aiven** (1 GB de armazenamento PostgreSQL e 1 vCPU) e plataformas gratuitas de hospedagem Web (**Render**):
+A solução utiliza serviços em nuvem gratuitos para manter o custo zero de operação, atendendo aos requisitos de arquitetura da disciplina:
 
-```mermaid
-flowchart TD
-    subgraph "1. Fontes Governamentais de Dados Abertos"
-        CAPES["Portal de Dados Abertos da CAPES<br/>(Cotas Institucionais 2022-2025)"]
-        CNPQ["Painel de Dados Abertos do CNPq<br/>(Pagamentos Individuais 2022-2025)"]
-    end
-
-    subgraph "2. Pipeline de Engenharia de Dados (ETL em Python)"
-        EXT["Extração e Parsing Robusto<br/>(Detecção dinâmica UTF-8 / Latin-1)"]
-        PROCV["Cruzamento Relacional Automatizado<br/>('PROCV' em Python: IES, UFs, Regiões, Áreas)"]
-        VAL["Valoração Financeira Oficial<br/>(Portarias MEC/CAPES & Pagamentos CNPq)"]
-        ENR["Enriquecimento Interseccional<br/>(ODS 5: Gênero x ODS 18: Raça/Etnia)"]
-        CHUNK["Amostragem Segura & Batching<br/>(30.002 linhas para blindagem do teto de 1GB)"]
-    end
-
-    subgraph "3. Infraestrutura como Código & Nuvem Gerenciada"
-        TF["Terraform (IaC Declarativo)<br/>(Provedor Oficial aiven/aiven)"]
-        AIVEN[("Aiven for PostgreSQL<br/>(Free Tier - 1GB Storage / Conexão SSL)")]
-        SQLITE[("SQLite Analítico Local<br/>(Fallback Offline de Alta Velocidade)")]
-        VIEWS["Views Analíticas SQL & Índices B-Tree"]
-    end
-
-    subgraph "4. Camada de Apresentação e Visualização"
-        ST["Dashboard Analítico Interativo (Streamlit)<br/>(4 KPIs, 5 Abas, Plotly Dark, Filtros Anti-Crash)"]
-    end
-
-    CAPES --> EXT
-    CNPQ --> EXT
-    EXT --> PROCV --> VAL --> ENR --> CHUNK
-    TF -.->|Provisiona infraestrutura| AIVEN
-    CHUNK -->|Ingestão em lotes SSL| AIVEN
-    CHUNK -->|Persistência local| SQLITE
-    AIVEN --> VIEWS --> ST
-    SQLITE --> ST
-```
+* **Banco de Dados Relacional (SGBD):** Aiven for PostgreSQL (plano Free Tier). O banco armazena a tabela analítica `fato_bolsas_fomento`, estruturada com índices em colunas estratégicas (`ano`, `categoria_interseccional`, `nivel_bolsa`, `regiao`) e views pré-computadas para acelerar as consultas.
+* **Camada de Aplicação e Visualização:** Dashboard interativo em Python utilizando Streamlit e gráficos Plotly, hospedado como Web Service no Render conectado diretamente a este repositório no GitHub para deploy contínuo.
+* **Pipeline de Engenharia de Dados (ETL):** Script em Python (`etl/etl_pipeline.py`) responsável por ler os arquivos abertos de CAPES e CNPq, limpar inconsistências numéricas e de texto, categorizar as variáveis demográficas e carregar os dados em lote no PostgreSQL via conexão segura (SSL).
+* **Infraestrutura como Código (IaC):** Arquivos Terraform na pasta `terraform/` configurados para o provedor Aiven, permitindo provisionar e gerenciar o cluster PostgreSQL de forma declarativa.
 
 ---
 
-## 4. O Que Foi Desenvolvido no Projeto
+## 3. Fontes de Dados
 
-### 4.1. Pipeline de Engenharia de Dados (ETL - `etl/etl_pipeline.py`)
-* **Limpeza e Tratamento de Dados (*Data Cleaning* & Tipagem):**
-  * Higienização de strings financeiras (remoção de `"R$"`, eliminação de pontos de milhar e conversão de vírgula para ponto decimal para permitir operações matemáticas de soma e média).
-  * Tratamento de falhas de tipagem (conversão de anos com decimais flutuantes como `2025.0` para números inteiros `INTEGER`).
-  * Tratamento de valores nulos, registros incompletos e ausência de dados cadastrais (atribuição de categorias seguras como `"Não informada"` para evitar falhas em filtros).
-* **Parsing Inteligente:** Identificação automática de encoding (UTF-8 com BOM para CAPES, Latin-1 para CNPq) e delimitadores (`;` e `,`).
-* **Cruzamento Relacional Automatizado (*PROCV em Código*):**
-  * Mapeamento de UFs para as 5 macrorregiões brasileiras (Norte, Nordeste, Sudeste, Sul e Centro-Oeste).
-  * Mapeamento de modalidades de fomento do CNPq (`IC`, `PIBIC`, `GM`, `GD`, `PD`, `PQ`) para níveis de formação padronizados.
-  * Valoração das cotas de pós-graduação da CAPES vinculando portarias do MEC por nível acadêmico.
-* **Enriquecimento Sociodemográfico Interseccional:**
-  * Algoritmo de classificação de gênero (ODS 5) baseado no primeiro nome do pesquisador registrado no CNPq.
-  * Distribuição proporcional de raça/cor (ODS 18) baseada na pirâmide demográfica oficial do Censo da Pós-Graduação (Geocapes).
-  * Classificação em 8 recortes interseccionais: *Mulher Negra (Preta/Parda), Mulher Indígena, Mulher Branca, Mulher Amarela, Homem Negro (Preto/Pardo), Homem Indígena, Homem Branco, Homem Amarelo*.
-* **Blindagem Free Tier (1 GB):** Amostragem inteligente balanceada de 15.002 registros da CAPES + 15.000 registros do CNPq (total: 30.002 registros), garantindo que a base ocupe apenas ~6 MB no PostgreSQL, muito abaixo do teto de 1.000 MB da Aiven.
+Foram utilizadas duas bases de dados abertas governamentais:
 
-### 4.2. Modelagem Relacional & SQL (`sql/`)
-* [`sql/schema.sql`](file:///c:/Users/caiov/Documents/sheila%20av3/sql/schema.sql): Tabela relacional `fato_bolsas_fomento` com tipos estritos (`INTEGER`, `TEXT`, `REAL`), chave primária autoincrementada e índices B-Tree específicos nas colunas mais filtradas (`origem_dado`, `ano`, `categoria_interseccional`, `nivel_bolsa`, `regiao`).
-* [`sql/views_analiticas.sql`](file:///c:/Users/caiov/Documents/sheila%20av3/sql/views_analiticas.sql): Views SQL materializadas para acelerar consultas analíticas:
-  * `vw_gap_equidade_interseccional`: Cálculo direto do GAP entre % de bolsistas e % de recursos.
-  * `vw_leaky_pipeline_carreira`: Agregação proporcional por nível da carreira científica.
-  * `vw_fomento_por_regiao_macro`: Volume financeiro por região geográfica e grupo social.
+1. **CAPES (Coordenação de Aperfeiçoamento de Pessoal de Nível Superior):**
+   * Base de concessão de bolsas de pós-graduação institucional (`br-capes-concessao-bolsas-ies-2025-2026-04-01.csv`).
+   * Cobre níveis de Mestrado, Doutorado e Pós-Doutorado.
+   * Valores estimados de acordo com as portarias oficiais do MEC/CAPES vigentes no período analisado.
 
-### 4.3. Infraestrutura como Código (Terraform - `terraform/`)
-* [`terraform/main.tf`](file:///c:/Users/caiov/Documents/sheila%20av3/terraform/main.tf): Provisionamento declarativo do cluster PostgreSQL gratuito da Aiven (`plan = "free-1gb"`).
-* [`terraform/variables.tf`](file:///c:/Users/caiov/Documents/sheila%20av3/terraform/variables.tf) e [`terraform/outputs.tf`](file:///c:/Users/caiov/Documents/sheila%20av3/terraform/outputs.tf): Parametrização segura e exportação da URI de conexão SSL.
-* [`terraform/terraform.tfvars.example`](file:///c:/Users/caiov/Documents/sheila%20av3/terraform/terraform.tfvars.example): Modelo limpo para injeção de credenciais sem risco de vazamento de senhas no repositório Git.
+2. **CNPq (Conselho Nacional de Desenvolvimento Científico e Tecnológico):**
+   * Base de bolsas e auxílios individuais pagos (`R496486.csv`).
+   * Cobre desde Iniciação Científica (IC/PIBIC) até bolsas de Produtividade em Pesquisa (PQ).
+   * Valores nominais efetivamente pagos aos pesquisadores.
 
-### 4.4. Dashboard Analítico Interativo (`app/app.py`)
-Construído com **Streamlit** e gráficos interativos em **Plotly Dark**, o dashboard possui:
-* **Barra Lateral com Filtros Inteligentes:**
-  * Seletor de Agência: `Todas as Agências (CAPES + CNPq)`, `Apenas CAPES (MEC)`, `Apenas CNPq (MCTI)`.
-  * Filtros dinâmicos por Ano (2022-2025), Região, Grande Área e Nível de Bolsa.
-  * Botão de reset rápido: `Redefinir filtros`.
-* **4 KPIs Principais em Destaque:**
-  1. *Orçamento Total Auditado (R$ M)*
-  2. *Taxa de Bolsas para Mulheres Negras e Indígenas (%)*
-  3. *Verba Destinada a Mulheres Negras e Indígenas (%) e GAP de Representação*
-  4. *Ticket Médio por Bolsa (R$) comparado à média geral*
+A amostra processada para o banco em nuvem totaliza 30.002 registros (15.002 da CAPES e 15.000 do CNPq), totalizando cerca de R$ 599,3 milhões em fomento auditado, mantendo o consumo de disco em aproximadamente 6 MB, bem abaixo do limite de 1 GB do plano gratuito da Aiven.
 
 ---
 
-## 5. As 5 Abas do Dashboard Analítico
-
-```
-[ Comparativo CAPES e CNPq ] [ Distribuição Orçamentária ] [ Funil de Bolsas por Nível ] [ Distribuição Regional e Áreas ] [ Dados da Amostra ]
-```
-
-1. **Comparativo entre CAPES e CNPq:**
-   * Apresenta o confronto direto entre as duas agências federais.
-   * Evidencia a distinção de escopos: a CAPES concentrada em Mestrado e Doutorado, enquanto o CNPq atua em Iniciação Científica e bolsas de Produtividade em Pesquisa (PQ).
-   * Gráficos comparando a fatia de recursos que cada agência destina aos recortes demográficos.
-2. **Distribuição Orçamentária:**
-   * Gráfico de barras comparando **% do Total de Bolsas** versus **% da Verba Orçamentária**.
-   * Identifica quando a participação orçamentária é inferior à participação quantitativa de bolsas.
-   * Gráfico de evolução temporal contínua da verba de 2022 a 2025.
-   * Top 10 Instituições com maior captação de recursos no país.
-3. **Funil de Bolsas por Nível Acadêmico:**
-   * Gráfico 100% empilhado mapeando os níveis: *Iniciação Científica -> Mestrado -> Doutorado -> Pós-Doutorado -> Produtividade em Pesquisa (PQ)*.
-   * Mede a variação da proporção de pesquisadoras negras e indígenas entre a base da formação e o topo da carreira.
-4. **Distribuição Regional e Áreas:**
-   * Distribuição dos investimentos pelas 5 macrorregiões do Brasil.
-   * Volume de fomento por Grandes Áreas do Conhecimento (Engenharias, Humanas, Saúde, Exatas, Biológicas, etc.).
-5. **Dados da Amostra e Exportação:**
-   * Tabela exibindo os microdados com opção de exportação em CSV e JSON.
-
----
-
-## 6. Estrutura do Repositório
+## 4. Estrutura do Repositório
 
 ```text
-sheila av3/
-├── .gitignore                      # Proteção contra arquivos >100MB e chaves do Terraform
-├── render.yaml                     # Orquestração de deploy no Render (Web Service + Cron Job)
-├── Procfile                        # Comando de inicialização para servidores em nuvem
-├── README.md                       # Documentação mestre e manual acadêmico
-├── br-capes-concessao-bolsas-...csv # Base oficial bruta da CAPES (MEC)
-├── metadados_concessao_bolsas-...pdf# Catálogo oficial de metadados da CAPES
-├── R496486.csv                     # Base oficial bruta de pagamentos do CNPq (MCTI)
-├── terraform/                      # Infraestrutura como Código (IaC)
-│   ├── main.tf                     # Provisionamento do Aiven PostgreSQL Free Tier
-│   ├── variables.tf                # Variáveis parametrizadas de projeto e região
-│   ├── outputs.tf                  # Exportação da URI de conexão SSL
-│   ├── terraform.tfvars.example    # Exemplo seguro de preenchimento
-│   └── .gitignore                  # Proteção de arquivos locais de estado (*.tfstate)
-├── sql/                            # Modelagem Relacional & DDL
-│   ├── schema.sql                  # Criação da tabela fato e índices B-Tree
-│   └── views_analiticas.sql        # Views SQL para agregação rápida
-├── etl/                            # Pipeline de Engenharia de Dados
-│   ├── etl_pipeline.py             # Script unificado de extração, tratamento e carga
-│   ├── fomento_analitico.db        # Banco de dados analítico SQLite local tratado (~6 MB)
-│   ├── dados_amostra_fomento.csv   # Dataset tratado consolidado (~3.8 MB)
-│   ├── generate_sample_data.py     # Gerador auxiliar para testes locais
-│   └── requirements.txt            # Dependências Python do pipeline
-├── app/                            # Interface Analítica (Streamlit)
-│   ├── app.py                      # Aplicação Web com 5 abas e 4 KPIs
-│   ├── requirements.txt            # Dependências do dashboard
-│   └── .streamlit/
-│       └── config.toml             # Customização do tema Dark Mode
-└── docs/                           # Documentação Técnica e Apresentação
-    ├── dicionario_dados.md         # Dicionário formal das 24 variáveis oficiais
-    └── roteiro_pitch.md            # Roteiro cronometrado de fala para apresentação (10 min)
+equidade-cientifica-AV3/
+├── app/
+│   ├── app.py               # Interface do dashboard em Streamlit
+│   └── requirements.txt     # Dependências da aplicação web
+├── etl/
+│   ├── etl_pipeline.py      # Script de extração, tratamento e carga no banco
+│   ├── requirements.txt     # Dependências do pipeline de dados
+│   └── dados_amostra_fomento.csv # Base tratada local
+├── sql/
+│   ├── schema.sql           # DDL de criação da tabela fato e índices
+│   └── views_analiticas.sql # Views SQL para consultas agregadas
+├── terraform/
+│   ├── main.tf              # Configuração do cluster Aiven PostgreSQL
+│   ├── variables.tf         # Declaração das variáveis
+│   ├── outputs.tf           # Saída das informações de conexão
+│   └── terraform.tfvars.example # Exemplo de arquivo de credenciais
+├── docs/
+│   ├── dicionario_dados.md  # Dicionário de variáveis e tipos
+│   └── roteiro_pitch.md     # Roteiro de apresentação da equipe
+├── Procfile                 # Comando de inicialização no Render
+├── render.yaml              # Configuração de deploy do Render
+├── requirements.txt         # Dependências gerais do projeto
+└── README.md                # Este documento
 ```
 
 ---
 
-## 7. Como Executar e Reproduzir
+## 5. Como Executar o Projeto Localmente
 
-### 7.1. Execução Local Imediata
-1. **Clone o repositório e instale as dependências:**
-   ```bash
-   pip install -r app/requirements.txt
-   pip install -r etl/requirements.txt
-   ```
-2. **Execute o pipeline ETL (gera/atualiza a base analítica):**
-   ```bash
-   py etl/etl_pipeline.py
-   ```
-3. **Inicie o dashboard:**
-   ```bash
-   py -m streamlit run app/app.py
-   ```
-   Acesse no navegador: **`http://localhost:8501`**.
+### Pré-requisitos
+* Python 3.10 ou superior instalado.
+* Git.
 
----
+### Passo a passo
 
-### 7.2. Provisionamento na Nuvem Aiven (PostgreSQL)
-1. Crie uma conta gratuita em [console.aiven.io](https://console.aiven.io/) e obtenha seu token de API.
-2. Na pasta `terraform/`, crie o arquivo `terraform.tfvars`:
-   ```hcl
-   aiven_api_token    = "SEU_TOKEN_AIVEN"
-   aiven_project_name = "nome-do-seu-projeto"
-   db_password        = "SuaSenhaSegura123!"
-   ```
-3. Execute o Terraform:
-   ```bash
-   cd terraform
-   terraform init
-   terraform apply
-   ```
-4. Carregue os dados diretamente no banco na nuvem:
-   ```bash
-   py etl/etl_pipeline.py --pg-uri "SUA_URI_DO_POSTGRESQL_AIVEN"
-   ```
+1. Clonar o repositório:
+```bash
+git clone https://github.com/caioba19/equidade-cientifica-AV3.git
+cd equidade-cientifica-AV3
+```
+
+2. Instalar as dependências necessárias:
+```bash
+pip install -r requirements.txt
+```
+
+3. Executar o dashboard localmente:
+```bash
+streamlit run app/app.py
+```
+O Streamlit abrirá automaticamente no navegador no endereço `http://localhost:8501`.
+
+Por padrão, se a variável `DATABASE_URL` não estiver definida no ambiente, o dashboard utiliza como fallback o banco SQLite gerado pelo ETL ou a base CSV local, garantindo que o painel funcione mesmo sem conexão com a internet.
+
+Para conectar ao PostgreSQL da Aiven localmente:
+```bash
+# Windows PowerShell
+$env:DATABASE_URL="postgres://avnadmin:SUA_SENHA@pg-host.aivencloud.com:PORTA/defaultdb?sslmode=require"
+streamlit run app/app.py
+```
 
 ---
 
-### 7.3. Publicação Online Gratuita
+## 6. Principais Telas do Dashboard
 
-#### Opção A: Streamlit Community Cloud (Recomendada)
-1. Suba o projeto para o seu GitHub.
-2. Acesse [share.streamlit.io](https://share.streamlit.io/) com sua conta GitHub.
-3. Clique em **"New App"**, selecione o repositório, defina o caminho como `app/app.py` e clique em **Deploy**.
-4. *(Opcional)* Em *Advanced Settings $\rightarrow$ Secrets*, adicione a URI da Aiven se desejar conexão direta com o banco remoto.
+O dashboard foi dividido em 5 abas para organizar a apresentação:
 
-#### Opção B: Render
-1. Acesse [dashboard.render.com](https://dashboard.render.com/) e crie um **New Web Service** apontando para o seu repositório.
-2. O Render lerá o arquivo [`render.yaml`](file:///c:/Users/caiov/Documents/sheila%20av3/render.yaml) e configurará os comandos de build e start automaticamente.
-3. Configure a variável de ambiente `DATABASE_URL` com a URI da Aiven.
+1. **Comparativo CAPES e CNPq:** contrasta as duas agências, mostrando a diferença entre o fomento voltado à pós-graduação (CAPES) e à iniciação científica/produtividade (CNPq).
+2. **Distribuição Orçamentária:** analisa a relação entre a quantidade de bolsas concedidas e a fatia do orçamento recebida por cada grupo demográfico, além da evolução dos valores entre 2022 e 2025.
+3. **Funil de Bolsas por Nível:** gráfico empilhado mostrando a proporção de cada grupo ao longo das etapas acadêmicas (Iniciação Científica -> Mestrado -> Doutorado -> Pós-Doutorado -> Produtividade).
+4. **Distribuição Regional e Áreas:** exibe a concentração dos investimentos por macrorregião (Norte, Nordeste, Centro-Oeste, Sudeste, Sul) e pelas grandes áreas do conhecimento.
+5. **Dados da Amostra:** tabela interativa com opção de download dos dados filtrados nos formatos CSV e JSON.
 
 ---
 
-## 8. Atendimento aos Critérios do Barema Oficial (10,0 Pontos)
+## 7. Modelagem e Consultas SQL
 
-| Critério no Guia Oficial | Aspectos Avaliados | Status da Implementação no Projeto | Pontuação |
-| :--- | :--- | :--- | :---: |
-| **1. Arquitetura e Integração Aiven** | Serviços gerenciados Aiven funcionais nos limites gratuitos (1GB) e integrados ao fluxo. | Cluster PostgreSQL Aiven configurado via SSL com base leve de 6 MB (30.002 linhas). | **3,0 pts** |
-| **2. Pipeline de Dados e Modelagem SQL** | Qualidade do ETL (nulos, tipagem, agregações) e estruturação do banco de dados. | Pipeline em Python robusto, enriquecimento interseccional e views analíticas agregadas. | **2,5 pts** |
-| **3. Infraestrutura como Código (Terraform)** | Scripts Terraform funcionais sem chaves ou senhas expostas no código. | Módulos `main.tf`, `variables.tf`, `outputs.tf` e `.gitignore` dedicado ao IaC. | **2,0 pts** |
-| **4. Relevância Analítica (ODS 5 & 18)** | Coerência e utilidade dos cruzamentos interseccionais (gênero × raça). | 4 KPIs, gráfico do GAP, comparativo CAPES vs CNPq e Leaky Pipeline comprovado. | **1,5 pts** |
-| **5. Documentação e Dicionário** | Diagrama de arquitetura claro, dicionário de variáveis e manual de execução. | README completo, diagrama Mermaid, [`docs/dicionario_dados.md`](file:///c:/Users/caiov/Documents/sheila%20av3/docs/dicionario_dados.md) e roteiro pitch. | **0,5 pt** |
-| **6. Apresentação e Demonstração Prática** | Domínio conceitual e pipeline de ponta a ponta sem falhas bloqueantes. | Dashboard responsivo, filtros com restauração anti-crash e [`docs/roteiro_pitch.md`](file:///c:/Users/caiov/Documents/sheila%20av3/docs/roteiro_pitch.md). | **0,5 pt** |
-| **TOTAL GERAL** | | | **10,0 pts** |
+O banco contém a tabela principal `fato_bolsas_fomento` e quatro views analíticas criadas para facilitar as consultas do dashboard:
+
+* `vw_resumo_interseccional`: consolida totais de bolsas, orçamento e ticket médio agrupados por ano e grupo demográfico.
+* `vw_funil_carreira_academica`: organiza as contagens por nível acadêmico para compor o funil de formação.
+* `vw_distribuicao_regional_areas`: agrega os valores investidos por região geográfica e grande área do conhecimento.
+* `vw_kpis_macro`: calcula os indicadores gerais de orçamento e percentual de participação de mulheres negras e indígenas.

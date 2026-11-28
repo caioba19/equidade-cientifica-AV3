@@ -1,7 +1,5 @@
--- ==============================================================================
--- PROJETO PRÁTICO: CLOUD DATA ANALYTICS (ODS 5 & ODS 18)
--- GRUPO 3: VIEWS ANALÍTICAS PARA O DASHBOARD (STREAMLIT)
--- ==============================================================================
+-- Views analiticas para o dashboard em Streamlit
+-- Grupo 3: Auditoria de Vies Etnico-Genero (ODS 5 e ODS 18)
 
 -- 1. Visão de Resumo Interseccional por Ano e Grupo (ODS 5 x ODS 18)
 DROP VIEW IF EXISTS vw_resumo_interseccional;

@@ -176,9 +176,7 @@ if df_filtrado.empty:
     st.warning("Nenhum registro encontrado para os filtros selecionados.")
     st.stop()
 
-# ==============================================================================
-# 4 MÉTRICAS PRINCIPAIS (Componente Nativo do Streamlit)
-# ==============================================================================
+# Metricas principais
 total_bolsas = len(df_filtrado)
 orcamento_total = df_filtrado["valor_pago"].sum()
 
@@ -229,9 +227,7 @@ with col4:
 
 st.markdown("---")
 
-# ==============================================================================
-# ABAS ANALÍTICAS
-# ==============================================================================
+# Abas analiticas
 tab0, tab1, tab2, tab3, tab4 = st.tabs([
     "Comparativo CAPES e CNPq",
     "Distribuição Orçamentária",
@@ -240,9 +236,7 @@ tab0, tab1, tab2, tab3, tab4 = st.tabs([
     "Dados da Amostra"
 ])
 
-# ------------------------------------------------------------------------------
-# ABA 0: COMPARATIVO CAPES E CNPQ
-# ------------------------------------------------------------------------------
+# Aba 0: Comparativo CAPES e CNPq
 with tab0:
     st.subheader("Comparativo entre CAPES (MEC) e CNPq (MCTI)")
     st.write(
@@ -325,9 +319,7 @@ with tab0:
     fig_comp_niv.update_layout(template="plotly_dark", height=420)
     st.plotly_chart(fig_comp_niv, width="stretch")
 
-# ------------------------------------------------------------------------------
-# ABA 1: DISTRIBUIÇÃO ORÇAMENTÁRIA
-# ------------------------------------------------------------------------------
+# Aba 1: Distribuicao orcamentaria
 with tab1:
     st.subheader("Distribuição Orçamentária por Grupo Interseccional")
     st.write(
@@ -493,9 +485,7 @@ with tab1:
         fig_ies.update_layout(template="plotly_dark", height=420, showlegend=False)
         st.plotly_chart(fig_ies, width="stretch")
 
-# ------------------------------------------------------------------------------
-# ABA 2: FUNIL DE BOLSAS POR NÍVEL ACADÊMICO
-# ------------------------------------------------------------------------------
+# Aba 2: Funil por nivel academico
 with tab2:
     st.subheader("Distribuição de Bolsistas por Nível de Formação")
     st.write(
@@ -551,9 +541,7 @@ with tab2:
                 f"e recua para {taxa_pq:.1f}% nas bolsas de Produtividade em Pesquisa (diferença de {queda:.1f} pontos percentuais)."
             )
 
-# ------------------------------------------------------------------------------
-# ABA 3: DISTRIBUIÇÃO REGIONAL E ÁREAS
-# ------------------------------------------------------------------------------
+# Aba 3: Distribuicao regional e por grande area
 with tab3:
     st.subheader("Distribuição por Região Geográfica e Grande Área")
 
@@ -588,9 +576,7 @@ with tab3:
         fig_area.update_layout(template="plotly_dark", height=430)
         st.plotly_chart(fig_area, width="stretch")
 
-# ------------------------------------------------------------------------------
-# ABA 4: BASE DE DADOS E EXPORTAÇÃO
-# ------------------------------------------------------------------------------
+# Aba 4: Amostra da base e exportacao
 with tab4:
     st.subheader("Amostra dos Dados Utilizados")
     st.write(f"Exibindo os primeiros 100 registros da seleção atual ({len(df_filtrado):,} linhas no total).")
@@ -623,7 +609,7 @@ with tab4:
             mime="application/json"
         )
 
-# Nota Metodológica Retrátil (Transparência Acadêmica)
+# Nota metodologica
 with st.expander("Nota metodológica e fontes dos dados"):
     st.markdown("""
     * **Fontes de dados:** Microdados públicos abertos do CNPq (Bolsas e Fomento) e Portal de Dados Abertos da CAPES (2022 a 2025).
@@ -632,6 +618,6 @@ with st.expander("Nota metodológica e fontes dos dados"):
     * **Infraestrutura em nuvem:** Banco de dados relacional Aiven for PostgreSQL com índices B-Tree e hospedagem no Render.
     """)
 
-# Rodapé
+# Rodape
 st.markdown("---")
 st.caption("Projeto Prático de Computação em Nuvem | Aiven PostgreSQL + Streamlit no Render | Grupo 3")

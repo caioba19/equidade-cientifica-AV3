@@ -382,13 +382,13 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
                 "valor_pago": valor
             })
 
-    print(f"[+] Tratamento concluído: {len(dados_tratados):,} registros limpos e normalizados.")
+    print(f"Tratamento concluído: {len(dados_tratados)} registros limpos e normalizados.")
     return dados_tratados
 
 
 def carregar_sqlite(dados, sqlite_path="etl/fomento_analitico.db"):
-    """Carrega os dados tratados no SQLite local para testes imediatos sem custos."""
-    print(f"[*] Carregando {len(dados)} registros no banco local SQLite: {sqlite_path}")
+    """Carrega os dados tratados no SQLite local para testes sem custos."""
+    print(f"Carregando {len(dados)} registros no banco SQLite local...")
     with sqlite3.connect(sqlite_path) as conn:
         cur = conn.cursor()
 
@@ -434,12 +434,12 @@ def carregar_sqlite(dados, sqlite_path="etl/fomento_analitico.db"):
         cur.execute("CREATE INDEX idx_fato_nivel ON fato_bolsas_fomento(nivel_bolsa);")
 
         conn.commit()
-    print("[OK] Dados carregados com sucesso no SQLite local!")
+    print("Dados carregados com sucesso no SQLite local.")
 
 
 def carregar_postgres(dados, db_uri):
     """Carrega os dados tratados diretamente no cluster Aiven for PostgreSQL usando psycopg2 ou SQLAlchemy."""
-    print("[*] Conectando ao Aiven PostgreSQL...")
+    print("Conectando ao PostgreSQL na nuvem...")
 
     # Tenta usar psycopg2 nativo (muito mais rápido e sem dependência obrigatória do SQLAlchemy)
     try:
@@ -458,7 +458,7 @@ def carregar_postgres(dados, db_uri):
                     sql_schema = f.read()
                 cur.execute(sql_schema)
                 conn.commit()
-                print("[+] Schema executado no PostgreSQL.")
+                print("Tabela e indices criados no PostgreSQL.")
 
                 # Inserção em lotes
                 query = """
@@ -476,7 +476,7 @@ def carregar_postgres(dados, db_uri):
                 """
                 psycopg2.extras.execute_batch(cur, query, dados, page_size=1000)
                 conn.commit()
-                print(f"[+] Inseridos todos os {len(dados):,} registros com sucesso.")
+                print(f"Inseridos {len(dados)} registros com sucesso.")
 
                 # Views analíticas
                 if os.path.exists("sql/views_analiticas.sql"):
@@ -484,9 +484,9 @@ def carregar_postgres(dados, db_uri):
                         views_sql = f.read()
                     cur.execute(views_sql)
                     conn.commit()
-                    print("[+] Views analíticas criadas com sucesso no Aiven PostgreSQL.")
+                    print("Views analiticas criadas no PostgreSQL.")
 
-            print("[OK] Carga finalizada com sucesso no Aiven PostgreSQL!")
+            print("Carga finalizada com sucesso no PostgreSQL.")
             return
         finally:
             conn.close()
@@ -566,7 +566,7 @@ def main():
     if not arquivos_para_processar:
         caminho_padrao = "etl/dados_amostra_fomento.csv"
         if not os.path.exists(caminho_padrao):
-            print(f"[!] Gerando amostra inicial em {caminho_padrao}...")
+            print(f"Gerando amostra inicial em {caminho_padrao}...")
             from generate_sample_data import gerar_amostra
             gerar_amostra(output_path=caminho_padrao)
         arquivos_para_processar.append((caminho_padrao, 25000))
@@ -586,34 +586,31 @@ def main():
     pct_bolsas = (mulheres_negras_indigenas / total * 100) if total > 0 else 0.0
     pct_orc = (orcamento_mni / orcamento_total * 100) if orcamento_total > 0 else 0.0
 
-    print("\n" + "=" * 60)
-    print("RESUMO DA AUDITORIA ANALÍTICA (ODS 5 & ODS 18)")
-    print("=" * 60)
-    print(f"Total de concessões analisadas: {total:,}")
-    print(f"Investimento total auditado: R$ {orcamento_total:,.2f}")
-    print(f"Bolsas p/ Mulheres Negras e Indígenas: {mulheres_negras_indigenas:,} ({pct_bolsas:.2f}%)")
-    print(f"Verba p/ Mulheres Negras e Indígenas: R$ {orcamento_mni:,.2f} ({pct_orc:.2f}%)")
-    print("=" * 60 + "\n")
+    print("\nResumo da Auditoria (ODS 5 e ODS 18):")
+    print(f"- Total de bolsas analisadas: {total:,}")
+    print(f"- Orcamento total: R$ {orcamento_total:,.2f}")
+    print(f"- Bolsas para Mulheres Negras e Indigenas: {mulheres_negras_indigenas:,} ({pct_bolsas:.2f}%)")
+    print(f"- Orcamento para Mulheres Negras e Indigenas: R$ {orcamento_mni:,.2f} ({pct_orc:.2f}%)\n")
 
     if args.dry_run:
-        print("[i] Modo Dry-run ativado. Nenhuma gravação em banco efetuada.")
+        print("Modo dry-run ativado. Nenhuma gravacao efetuada.")
         return
 
-    # Gravação no SQLite local (sempre habilitado para testes offline imediatos)
+    # Gravacao no SQLite local para testes offline
     carregar_sqlite(dados)
 
-    # Atualiza o CSV local com a base real tratada para consumo do Streamlit
+    # Salva copia CSV local tratada
     try:
         with open("etl/dados_amostra_fomento.csv", "w", newline="", encoding="utf-8") as f_out:
             if dados:
                 escritor = csv.DictWriter(f_out, fieldnames=list(dados[0].keys()))
                 escritor.writeheader()
                 escritor.writerows(dados)
-        print("[OK] Base 'etl/dados_amostra_fomento.csv' atualizada com os dados reais tratados!")
+        print("Arquivo CSV tratado atualizado com sucesso.")
     except Exception as e:
-        print(f"[!] Aviso ao salvar CSV tratado: {e}")
+        print(f"Aviso ao salvar CSV tratado: {e}")
 
-    # Gravação no PostgreSQL Aiven se URI fornecida
+    # Gravacao no PostgreSQL Aiven se URI fornecida
     if args.pg_uri:
         carregar_postgres(dados, args.pg_uri)
 

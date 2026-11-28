@@ -1,8 +1,6 @@
--- ==============================================================================
--- PROJETO PRÁTICO: CLOUD DATA ANALYTICS (ODS 5 & ODS 18)
--- GRUPO 3: Auditoria de Viés Étnico-Gênero em Fomento à Pesquisa Científica
--- BANCO DE DADOS: PostgreSQL (Aiven Free Tier - Limite 1GB)
--- ==============================================================================
+-- Projeto Pratico AV3 - Computacao em Nuvem
+-- Grupo 3: Auditoria de Vies Etnico-Genero em Fomento a Pesquisa (ODS 5 e ODS 18)
+-- Banco de dados: Aiven for PostgreSQL (Free Tier)
 
 -- Criação da tabela fato otimizada para consultas analíticas e armazenamento eficiente
 DROP TABLE IF EXISTS fato_bolsas_fomento CASCADE;
