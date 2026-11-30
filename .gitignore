@@ -1,5 +1,6 @@
 # Arquivos brutos gigantes que excedem o limite de 100MB do GitHub
-# (A base tratada e limpa já está versionada com segurança em etl/dados_amostra_fomento.csv e etl/fomento_analitico.db)
+# O CNPq original (R496486.csv) deve ser baixado de:
+# https://dadosabertos.cnpq.br/dataset/bolsas-e-auxílios-pagos-no-país
 R496486.csv
 
 # Terraform e Chaves de Segurança (IaC)
@@ -24,3 +25,9 @@ env/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Banco SQLite gerado pelo ETL (não versionar arquivos binários gerados)
+*.db
+
+# Segredos do Streamlit (usar .streamlit/secrets.toml.example como modelo)
+.streamlit/secrets.toml
