@@ -167,10 +167,29 @@ df_filtrado = dados_df[
     (dados_df["nivel_bolsa"].isin(niveis_selecionados))
 ]
 
-# Cabeçalho Principal (limpo, formal e acadêmico)
+# Cabeçalho Principal
 st.title("Análise de Equidade no Fomento à Pesquisa Científica")
 st.markdown("**ODS 5 (Igualdade de Gênero) e ODS 18 (Igualdade Étnico-Racial)**")
 st.caption("Grupo 3: Caio Vinicius, Daniel Oliveira, Maicon Dias, Matheus Rosa, Gabriel Luz | Computação em Nuvem / Engenharia de Software (AV3)")
+
+# Aviso metodológico visível logo abaixo do cabeçalho
+st.warning(
+    "Atenção: na base da CAPES, sexo e raça foram simulados a partir de proporções agregadas (Geocapes). "
+    "No CNPq, o sexo foi inferido pelo primeiro nome e a raça também foi simulada quando ausente. "
+    "Os gráficos por grupo representam um cenário ilustrativo, não autodeclarações individuais."
+)
+
+if "sexo_raca_origem" in dados_df.columns:
+    total_regs = len(dados_df)
+    pct_simulado = (dados_df["sexo_raca_origem"] == "simulado").mean() * 100
+    pct_inferido = dados_df["sexo_raca_origem"].str.contains("inferido", na=False).mean() * 100
+    pct_sexo_ni = (dados_df["beneficiario_sexo"] == "Não informado").mean() * 100
+    st.caption(
+        f"Origem demográfica na base ({total_regs:,} registros): "
+        f"{pct_simulado:.1f}% simulados (CAPES) | "
+        f"{pct_inferido:.1f}% com sexo inferido por nome (CNPq) | "
+        f"{pct_sexo_ni:.1f}% com sexo 'Não informado'."
+    )
 
 if df_filtrado.empty:
     st.warning("Nenhum registro encontrado para os filtros selecionados.")
