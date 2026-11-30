@@ -12,10 +12,11 @@ Esta tabela armazena os registros higienizados e normalizados das concessões de
 | Campo | Tipo SQL | Descrição | Valores Possíveis / Exemplo | Fonte Original |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` | Identificador único surrogate key da linha | `1`, `2`, `3`... | Pipeline ETL |
-| `ano` | `INT` | Ano-base da concessão/pagamento da bolsa | `2019`, `2020`, `2021`, `2022`, `2023` | `ANO_REFERENCIA` / `AN_BASE` |
+| `ano` | `INT` | Ano-base da concessão/pagamento da bolsa | `2022`, `2023`, `2024`, `2025` | `ANO_REFERENCIA` / `DATA_INICIO_PROCESSO` |
 | `origem_dado` | `VARCHAR(10)` | Órgão governamental financiador | `CNPQ`, `CAPES` | Metadado de Ingestão |
-| `beneficiario_sexo` | `VARCHAR(20)` | Sexo/gênero registrado do bolsista | `Feminino`, `Masculino`, `Não informado` | `SEXO_BENEFICIARIO` / `DS_SEXO` |
-| `beneficiario_raca_cor` | `VARCHAR(30)` | Autodeclaração de raça/etnia segundo IBGE | `Preta`, `Parda`, `Indígena`, `Branca`, `Amarela`, `Não informada` | `RACA_COR` / `DS_RACA_COR` |
+| `beneficiario_sexo` | `VARCHAR(20)` | Sexo/gênero do bolsista (inferido pelo primeiro nome no CNPq; simulado por proporções na CAPES) | `Feminino`, `Masculino`, `Não informado` | Inferido / Simulado no ETL |
+| `beneficiario_raca_cor` | `VARCHAR(30)` | Categoria étnico-racial segundo padrão IBGE (simulada por proporções agregadas quando ausente na fonte) | `Preta`, `Parda`, `Indígena`, `Branca`, `Amarela`, `Não informada` | `RACA_COR` / Simulado (Geocapes) |
+| `sexo_raca_origem` | `VARCHAR(40)` | Indica a origem da classificação de sexo e raça da linha | `simulado`, `sexo_inferido`, `sexo_inferido_raca_simulada` | Gerado pelo ETL |
 | `categoria_interseccional`| `VARCHAR(50)` | Enriquecimento analítico direto (ODS 5 x ODS 18) | `Mulher Negra (Preta/Parda)`, `Mulher Indígena`, `Mulher Branca`, `Homem Negro (Preto/Pardo)`, etc. | Calculado pelo ETL |
 | `modalidade_codigo` | `VARCHAR(40)` | Código oficial do programa/modalidade | `PIBIC`, `PIBITI`, `GM`, `GD`, `PQ-1A`, `PQ-2` | `SIGLA_MODALIDADE` / `DS_MODALIDADE` |
 | `nivel_bolsa` | `VARCHAR(60)` | Estágio na trajetória acadêmica e de pesquisa | `Iniciação Científica`, `Mestrado`, `Doutorado`, `Pós-Doutorado`, `Produtividade em Pesquisa` | Padronizado no ETL |

@@ -47,11 +47,11 @@ Foram utilizadas duas bases de dados abertas governamentais:
    * Valores estimados de acordo com as portarias oficiais do MEC/CAPES vigentes no período analisado.
 
 2. **CNPq (Conselho Nacional de Desenvolvimento Científico e Tecnológico):**
-   * Base de bolsas e auxílios individuais pagos (`R496486.csv`).
+   * Base de bolsas e auxílios individuais pagos (`R496486.csv`), obtida no [Portal de Dados Abertos do CNPq](https://dadosabertos.cnpq.br/). Este arquivo possui ~110 MB e não é versionado no repositório (listado no `.gitignore`); para reprocessar o ETL completo do CNPq, baixe o CSV no portal e salve-o na raiz do projeto.
    * Cobre desde Iniciação Científica (IC/PIBIC) até bolsas de Produtividade em Pesquisa (PQ).
    * Valores nominais efetivamente pagos aos pesquisadores.
 
-A amostra processada para o banco em nuvem totaliza 30.002 registros (15.002 da CAPES e 15.000 do CNPq), totalizando cerca de R$ 599,3 milhões em fomento auditado, mantendo o consumo de disco em aproximadamente 6 MB, bem abaixo do limite de 1 GB do plano gratuito da Aiven.
+A amostra processada para o banco em nuvem totaliza 30.002 registros (15.002 da CAPES e 15.000 do CNPq), somando R$ 601,2 milhões na amostra tratada e mantendo o consumo de disco em aproximadamente 6 MB, bem abaixo do limite de 1 GB do plano gratuito da Aiven.
 
 ---
 
@@ -141,3 +141,13 @@ O banco contém a tabela principal `fato_bolsas_fomento` e quatro views analíti
 * `vw_funil_carreira_academica`: organiza as contagens por nível acadêmico para compor o funil de formação.
 * `vw_distribuicao_regional_areas`: agrega os valores investidos por região geográfica e grande área do conhecimento.
 * `vw_kpis_macro`: calcula os indicadores gerais de orçamento e percentual de participação de mulheres negras e indígenas.
+
+---
+
+## 8. Limitações
+
+* **Ausência de sexo e raça individuais na fonte CAPES:** a base de concessões por programa da CAPES não traz sexo nem raça/cor dos bolsistas. No ETL, esses campos foram **simulados** com pesos proporcionais baseados no Censo da Pós-Graduação (Geocapes) e semente fixa (`SEED_GLOBAL = 42` via `hashlib.md5`), garantindo reprodutibilidade entre execuções.
+* **Inferência de sexo e ausência de raça no CNPq:** o arquivo de pagamentos do CNPq não traz raça/cor individual (que também foi simulada por nível com semente fixa) e o sexo foi inferido pelo primeiro nome do beneficiário (com `20,32%` dos registros da amostra total marcados como `Não informado` por ambiguidade ou ausência de padrão).
+* **Marcação de origem demográfica:** a coluna `sexo_raca_origem` identifica em cada linha se a informação foi simulada ou inferida (`simulado`, `sexo_inferido`, `sexo_inferido_raca_simulada`), e o dashboard exibe um aviso permanente sobre o caráter ilustrativo dos recortes por gênero e raça.
+* **Amostragem para o plano gratuito:** a base analítica foi limitada a 30.002 registros (aproximadamente 15 mil por agência) para respeitar o limite de 1 GB do plano gratuito da Aiven.
+* **Diferença de unidade entre as bases:** a CAPES registra cotas institucionais (valor estimado por portaria) e o CNPq registra pagamentos individuais (valor nominal pago), exigindo cautela ao comparar totais combinados.

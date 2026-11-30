@@ -1,63 +1,57 @@
-# Roteiro do Pitch Técnico de Apresentação (10 Minutos)
+# Roteiro do Pitch Técnico (10 Minutos)
 **Disciplina:** Computação em Nuvem / Engenharia de Software  
 **Grupo 3:** Caio Vinicius, Daniel Oliveira, Maicon Dias, Matheus Rosa, Gabriel Luz  
 **Tema:** Auditoria de Viés Étnico-Gênero em Fomento à Pesquisa Científica (ODS 5 & ODS 18)
 
 ---
 
-## Estrutura da Apresentação (10 Minutos)
+## 1. Introdução e Motivação (2 min)
+**Orador:** Caio Vinicius
 
-### Minuto 00:00 a 02:00 | 1. Introdução Conceitual e Motivação (ODS 5 & ODS 18)
-* **Orador:** Caio Vinicius
-* **Mensagem-chave:**
-  * Apresentar o problema: o Brasil possui mais de 50% de mulheres e negros em sua população, mas como essa diversidade se reflete no financiamento científico de ponta?
-  * Conectar a **ODS 5 (Igualdade de Gênero)** e a **ODS 18 (Igualdade Étnico-Racial)** sob a perspectiva da **interseccionalidade**.
-  * Mostrar as fontes oficiais utilizadas: Microdados do CNPq (Bolsas e Fomento) e Portal de Dados Abertos da CAPES.
-  * Explicar o objetivo: construir uma infraestrutura 100% em nuvem a custo zero que audita o fluxo de recursos públicos para pesquisadoras negras e indígenas.
+- Contextualizar o tema: como a distribuição de bolsas federais (CAPES e CNPq) se relaciona com a ODS 5 (Igualdade de Gênero) e a ODS 18 (Igualdade Étnico-Racial).
+- Destacar logo de início uma descoberta concreta do projeto: **as bases abertas de concessão da CAPES e do CNPq não publicam raça/cor individual dos bolsistas**, e a base da CAPES também não traz sexo individual.
+- Objetivo: construir um pipeline completo em nuvem a custo zero (ETL -> PostgreSQL na Aiven -> Streamlit) que processa os dados reais disponíveis (nível, área, região, IES, valores) e documenta com transparência o que é dado observado e o que é cenário simulado.
 
 ---
 
-### Minuto 02:00 a 04:00 | 2. Arquitetura em Nuvem & Infraestrutura como Código (Terraform)
-* **Orador:** Daniel Oliveira / Maicon Dias
-* **O que exibir na tela:** Terminal com `terraform plan` / `main.tf` e o console web da Aiven.
-* **Mensagem-chave:**
-  * Explicar a arquitetura Serverless/PaaS:
-    * Provedor `aiven/aiven` provisionando um cluster gerenciado **Aiven for PostgreSQL** no plano gratuito (`free-1gb`).
-    * Destacar as boas práticas de DevOps: variáveis sensíveis (`aiven_api_token`, senhas) segregadas sem exposição no repositório Git (`.gitignore`).
-    * Configuração de segurança com SSL obrigatório (`sslmode=require`) e banco analítico dedicado `fomento_db`.
+## 2. Arquitetura em Nuvem e IaC (2 min)
+**Orador:** Daniel Oliveira / Maicon Dias  
+**O que exibir na tela:** `terraform/main.tf` e o console web da Aiven.
+
+- Provedor `aiven/aiven` provisionando um banco **Aiven for PostgreSQL** no plano gratuito (`free-1gb`).
+- Credenciais protegidas: `terraform.tfvars` e `.streamlit/secrets.toml` ficam fora do repositório via `.gitignore`; apenas os arquivos `.example` são versionados.
+- Conexão segura com SSL obrigatório (`sslmode=require`) e banco dedicado `fomento_db`.
 
 ---
 
-### Minuto 04:00 a 06:00 | 3. Engenharia de Dados, Modelagem SQL e Otimização Free Tier
-* **Orador:** Matheus Rosa / Gabriel Luz
-* **O que exibir na tela:** Código do `etl_pipeline.py` e queries no `schema.sql` / `views_analiticas.sql`.
-* **Mensagem-chave:**
-  * Desafio do Free Tier: O limite de 1 GB de armazenamento e 1 vCPU da Aiven.
-  * Como contornamos:
-    * Tratamento e normalização dos dados (nulos, padronização de sexo e categorias IBGE).
-    * Criação da coluna materializada `categoria_interseccional` e índices B-Tree estratégicos para acelerar consultas analíticas sem onerar a memória.
-    * Estratégia de ingestão em lotes (*batch chunks* de 1.000 registros) para estabilidade de rede.
+## 3. Engenharia de Dados, SQL e Limitações (2 min)
+**Orador:** Matheus Rosa / Gabriel Luz  
+**O que exibir na tela:** `etl/etl_pipeline.py`, `sql/schema.sql` e `sql/views_analiticas.sql`.
+
+- **Desafio do Free Tier:** limite de 1 GB de armazenamento na Aiven -> amostragem controlada de 30.002 registros (cerca de 15 mil da CAPES e 15 mil do CNPq) e carga em lotes via `psycopg2`.
+- **Transparência metodológica:**
+  - Na CAPES, sexo e raça são **simulados** com pesos proporcionais do Censo da Pós-Graduação (Geocapes) e semente fixa (`SEED_GLOBAL = 42` via `hashlib.md5`), garantindo os mesmos resultados em toda execução.
+  - No CNPq, o sexo é inferido pelo primeiro nome (marcando nomes ambíguos como `Não informado`, o que resulta em ~20,3% não informados na amostra) e a raça é simulada por nível.
+  - A coluna `sexo_raca_origem` marca explicitamente em cada registro se a classificação é simulada ou inferida.
+- **Modelagem SQL:** tabela `fato_bolsas_fomento` com índices B-Tree (`ano`, `categoria_interseccional`, `nivel_bolsa`) e views analíticas prontas para o dashboard.
 
 ---
 
-### Minuto 06:00 a 09:00 | 4. Demonstração Prática do Dashboard e Descobertas Analíticas
-* **Orador:** Caio Vinicius / Equipe
-* **O que exibir na tela:** Dashboard funcional em execução no **Render** (Web Service gratuito conectado via SSL ao Aiven PostgreSQL).
-* **Demonstração passo a passo:**
-  1. **Métricas Chave (KPIs):**
-     * Apontar o volume total de recursos analisados.
-     * Demonstrar o **GAP Orçamentário**: Mulheres negras recebem proporcionalmente menos verba do que a quantidade de bolsas que detêm.
-  2. **O Funil Científico (Leaky Pipeline):**
-     * Clicar na aba "O Funil Científico".
-     * Mostrar o gráfico empilhado: presença expressiva de mulheres negras e pardas na Iniciação Científica (~28%), com queda brusca na pós-graduação e quase desaparecimento no topo (Bolsas de Produtividade em Pesquisa PQ - menos de 4%).
-  3. **Filtros Dinâmicos:**
-     * Filtrar por ano (ver evolução temporal) e por Grande Área (ex: comparar Ciências Humanas com Engenharias/Exatas).
+## 4. Demonstração do Dashboard (3 min)
+**Orador:** Caio Vinicius / Equipe  
+**O que exibir na tela:** Dashboard Streamlit conectado ao banco.
+
+1. **Aviso metodológico:** mostrar o alerta logo abaixo do título e os percentuais reais de registros simulados, inferidos por nome e `Não informado`.
+2. **Comparativo CAPES vs CNPq:** explicar que são unidades diferentes (cota institucional estimada por portaria vs pagamento individual nominal).
+3. **Distribuição por Nível (Funil):** mostrar que os gráficos por gênero e raça ilustram o cenário simulado com base nos pesos do Geocapes, e não autodeclarações individuais.
+4. **Assimetrias Regionais e Áreas:** destacar a concentração de recursos por região (Sudeste/Sul vs Norte/Nordeste/Centro-Oeste) — dado observado diretamente via UF das bases oficiais.
+5. **Filtros dinâmicos:** filtrar por ano (2022–2025) e Grande Área em tempo real.
 
 ---
 
-### Minuto 09:00 a 10:00 | 5. Conclusão e Encerramento
-* **Orador:** Caio Vinicius
-* **Mensagem-chave:**
-  * Resumir os aprendizados: viabilidade de pipelines analíticos robustos em nuvem a custo zero integrando **Aiven** (banco PostgreSQL gerenciado) e **Render** (computação e visualização em Python).
-  * Impacto social: dados como ferramenta para políticas públicas ativas de equidade científica.
-  * Agradecer à banca e abrir para perguntas.
+## 5. Conclusão (1 min)
+**Orador:** Caio Vinicius
+
+- Viabilidade técnica de montar um pipeline de dados completo em nuvem a custo zero com Terraform, Aiven PostgreSQL e Streamlit.
+- Principal recomendação do trabalho: além da análise técnica, a ausência de dados individuais de raça/cor nas bases abertas da CAPES e do CNPq impede uma auditoria definitiva — tornar esses dados públicos e padronizados é um passo essencial para políticas de equidade.
+- Abrir para perguntas da banca.
