@@ -21,13 +21,15 @@ CREATE TABLE fato_bolsas_fomento (
     regiao VARCHAR(20) NOT NULL,                   -- Nordeste, Sudeste, Sul, Norte, Centro-Oeste
     duracao_meses INT DEFAULT 12,
     valor_pago NUMERIC(12, 2) NOT NULL,            -- Valor financeiro aportado em R$
+    sexo_raca_origem VARCHAR(40) NOT NULL DEFAULT 'simulado', -- Origem da classificação (informado, inferido, simulado)
     data_carga TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Comentários para documentação do dicionário no próprio banco
 COMMENT ON TABLE fato_bolsas_fomento IS 'Tabela consolidada de concessão de bolsas e fomento à pesquisa do CNPq e CAPES com recorte interseccional de gênero e raça.';
 COMMENT ON COLUMN fato_bolsas_fomento.beneficiario_sexo IS 'Classificação de sexo/gênero da pessoa bolsista/pesquisadora (Feminino, Masculino, Não informado).';
-COMMENT ON COLUMN fato_bolsas_fomento.beneficiario_raca_cor IS 'Autodeclaração étnico-racial segundo categorias do IBGE (Preta, Parda, Indígena, Branca, Amarela, Não informada).';
+COMMENT ON COLUMN fato_bolsas_fomento.beneficiario_raca_cor IS 'Categoria étnico-racial segundo padrão IBGE (Preta, Parda, Indígena, Branca, Amarela, Não informada). Pode ser simulada por proporções agregadas quando ausente na fonte.';
+COMMENT ON COLUMN fato_bolsas_fomento.sexo_raca_origem IS 'Indica se sexo e raça foram informados na fonte, inferidos por nome ou simulados por proporções agregadas.';
 COMMENT ON COLUMN fato_bolsas_fomento.categoria_interseccional IS 'Cruzamento interseccional direto (ODS 5 x ODS 18) para aceleração de filtros e agregações.';
 COMMENT ON COLUMN fato_bolsas_fomento.nivel_bolsa IS 'Posição no funil de formação/carreira acadêmica.';
 COMMENT ON COLUMN fato_bolsas_fomento.valor_pago IS 'Orçamento aprovado e executado em Reais (R$).';

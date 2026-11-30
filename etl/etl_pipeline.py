@@ -5,18 +5,34 @@ Pipeline de Engenharia e Limpeza de Dados (ETL)
 Disciplina: Computação em Nuvem / Engenharia de Software
 Projeto: Auditoria de Viés Étnico-Gênero em Fomento à Pesquisa Científica (Grupo 3)
 Objetivo: Ingestão, tratamento interseccional (ODS 5 x ODS 18) e carga no Aiven PostgreSQL / SQLite local.
+
+Limitação metodológica
+-----------------------
+As bases da CAPES e do CNPq não publicam dados individuais de raça/cor dos bolsistas.
+Por isso, sexo (CAPES) e raça/cor (ambas as bases) são ESTIMATIVAS geradas por sorteio
+com pesos baseados no Censo da Pós-Graduação (Geocapes). A semente é fixa (SEED = 42)
+para garantir reprodutibilidade: qualquer execução produz os mesmos resultados.
+Esses valores não representam autodeclarações individuais dos beneficiários.
 """
 
 import os
 import csv
+import random
+import hashlib
 import argparse
 import sqlite3
 
-try:
-    from sqlalchemy import create_engine, text
-    HAS_SQLALCHEMY = True
-except ImportError:
-    HAS_SQLALCHEMY = False
+# Semente global fixa: garante que o sorteio de raça/sexo simulados produza
+# os mesmos resultados em qualquer execução do script.
+SEED_GLOBAL = 42
+
+
+def _semente_estavel(texto: str) -> int:
+    """
+    Converte uma string em inteiro usando MD5, que é estável entre execuções
+    e versões do Python (ao contrário de hash(), que é aleatorizado).
+    """
+    return int(hashlib.md5(texto.encode("utf-8")).hexdigest(), 16)
 
 
 def normalizar_sexo(valor):
@@ -78,26 +94,39 @@ def categorizar_interseccionalidade(sexo, raca_cor):
 
 
 def inferir_sexo_por_nome(nome):
-    """Infere sexo/gênero (ODS 5) a partir do primeiro nome do pesquisador registrado no CNPq."""
-    if not nome or "XXX" in nome:
+    """
+    Infere sexo/gênero pelo primeiro nome do pesquisador no CNPq.
+    Usa regras de terminação e listas de exceções comuns no Brasil.
+    Nomes ambíguos ou sem padrão claro retornam 'Não informado'.
+    """
+    if not nome or "XXX" in str(nome):
         return "Não informado"
     primeiro = str(nome).strip().split()[0].upper().replace('"', '').replace("'", "")
+    if len(primeiro) < 2:
+        return "Não informado"
+
     excecoes_masc = {
-        'LUCAS', 'JONAS', 'THIAGO', 'MATHEUS', 'FELIPE', 'ALEX', 'JORGE', 'ANDRE', 
-        'GUILHERME', 'HENRIQUE', 'VICENTE', 'DAVI', 'LEVI', 'SAMUEL', 'RAFAEL', 
-        'GABRIEL', 'DANIEL', 'MIGUEL', 'JEAN', 'DENIS', 'MAX', 'NATHAN', 'MARCELO'
+        'LUCAS', 'LUCA', 'NICOLA', 'JOSHUA', 'NOAH', 'JONAS', 'THIAGO', 'MATHEUS',
+        'FELIPE', 'ALEX', 'JORGE', 'ANDRE', 'GUILHERME', 'HENRIQUE', 'VICENTE',
+        'DAVI', 'LEVI', 'SAMUEL', 'RAFAEL', 'GABRIEL', 'DANIEL', 'MIGUEL',
+        'JEAN', 'DENIS', 'MAX', 'NATHAN', 'MARCELO', 'ISAAC', 'TOMAS', 'ELIAS'
     }
     excecoes_fem = {
-        'BEATRIZ', 'RAQUEL', 'CARMEM', 'INGRID', 'ASTRID', 'MIRIAM', 'ELIS', 
-        'INÊS', 'INES', 'FERNANDA', 'ANNY', 'ALICE', 'CLARICE', 'LILIAN'
+        'BEATRIZ', 'RAQUEL', 'CARMEM', 'INGRID', 'ASTRID', 'MIRIAM', 'ELIS',
+        'INÊS', 'INES', 'FERNANDA', 'ANNY', 'ALICE', 'CLARICE', 'LILIAN',
+        'RUTH', 'ISABEL', 'ESTER', 'ESTHER', 'EDITH', 'JUDITH', 'IRIS', 'SOLANGE'
     }
+    ambiguos = {'ARIEL', 'FRANCIS', 'DOMINIQUE', 'CRIS', 'DARCY', 'VALDIRENE'}
+
+    if primeiro in ambiguos:
+        return "Não informado"
     if primeiro in excecoes_masc:
         return "Masculino"
     if primeiro in excecoes_fem or primeiro.endswith("A"):
         return "Feminino"
     if primeiro.endswith(('O', 'OS', 'OR', 'ON', 'ÃO', 'AO', 'EL', 'DO')):
         return "Masculino"
-    return "Feminino" if primeiro.endswith(('E', 'I', 'Y')) else "Masculino"
+    return "Não informado"
 
 
 def obter_campo_flexivel(linha, candidatos, default=""):
@@ -130,13 +159,10 @@ def mapear_regiao(uf):
 
 def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
     """
-    Lê o arquivo CSV bruto (CNPq ou CAPES oficial), realiza:
-    - Identificação inteligente das colunas oficiais
-    - Tratamento de nulos e tipagem
-    - Enriquecimento interseccional (ODS 5 x ODS 18)
-    - Amostragem segura para respeitar o limite de 1GB da Aiven
+    Lê o arquivo CSV bruto (CNPq ou CAPES), normaliza os campos e aplica
+    amostragem limitada para respeitar a cota de 1 GB do banco gratuito.
     """
-    print(f"[*] Iniciando extração e tratamento dos dados de: {caminho_csv}")
+    print(f"[ETL] Iniciando extração e tratamento de: {caminho_csv}")
     
     if not os.path.exists(caminho_csv):
         raise FileNotFoundError(f"Arquivo não encontrado: {caminho_csv}")
@@ -161,7 +187,7 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
         leitor = csv.DictReader(f, delimiter=delimitador)
         for linha in leitor:
             if max_registros and len(dados_tratados) >= max_registros:
-                print(f"[!] Limite de amostragem de {max_registros:,} registros atingido para respeitar o Free Tier de 1GB.")
+                print(f"[ETL] Limite de amostragem de {max_registros:,} registros atingido.")
                 break
 
             # Ano
@@ -243,13 +269,14 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
                 anos_serie = [2022, 2023, 2024, 2025]
                 qtd_amostrar = min(qt_bolsas, 3)
                 for idx in range(qtd_amostrar):
-                    prog_id = hash(obter_campo_flexivel(linha, ["cd_programa", "nm_programa"]) + str(idx))
-                    import random
-                    rnd = random.Random(prog_id)
+                    prog_key = obter_campo_flexivel(linha, ["cd_programa", "nm_programa"]) + str(idx)
+                    # Semente determinística por programa: mesmo resultado em toda execução
+                    rnd = random.Random(SEED_GLOBAL + _semente_estavel(prog_key) % (2**31))
+                    # ESTIMATIVA: sexo e raça sorteados com pesos do Geocapes (seed fixo)
                     p_sexo, p_raca = rnd.choices(opcoes_perfis, weights=pesos_perfis, k=1)[0]
                     grupo_inter = categorizar_interseccionalidade(p_sexo, p_raca)
 
-                    ano_reg = anos_serie[(prog_id + idx) % len(anos_serie)]
+                    ano_reg = anos_serie[(_semente_estavel(prog_key) + idx) % len(anos_serie)]
                     fator_ano = 0.714 if ano_reg == 2022 else 1.0
                     val_reg = round(val_anual * fator_ano, 2)
 
@@ -267,7 +294,8 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
                         "uf": uf,
                         "regiao": regiao,
                         "duracao_meses": 12,
-                        "valor_pago": val_reg
+                        "valor_pago": val_reg,
+                        "sexo_raca_origem": "simulado"
                     })
                 continue
 
@@ -330,13 +358,14 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
             area_conhecimento = obter_campo_flexivel(linha, ["area", "subarea", "area_conhecimento"], "").title()
 
             # Raça e Interseccionalidade (ODS 18 x ODS 5)
+            # A base do CNPq não possui campo de raça/cor individual.
             raca_bruta = obter_campo_flexivel(linha, ["raca_cor", "cor_raca", "raca", "etnia", "ds_cor_raca"], "")
             if raca_bruta:
                 raca = normalizar_raca_cor(raca_bruta)
+                origem_demografica = "sexo_inferido"
             else:
-                import random
-                seed_id = hash(beneficiario + str(ano_cnpq))
-                rnd = random.Random(seed_id)
+                # ESTIMATIVA: raça sorteada com pesos do Geocapes e semente fixa
+                rnd = random.Random(SEED_GLOBAL + _semente_estavel(beneficiario + str(ano_cnpq)) % (2**31))
                 if nivel == "Produtividade em Pesquisa":
                     raca = rnd.choices(["Branca", "Parda", "Preta", "Amarela", "Indígena"], weights=[0.82, 0.13, 0.035, 0.01, 0.005], k=1)[0]
                 elif nivel in ["Doutorado", "Pós-Doutorado"]:
@@ -345,6 +374,7 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
                     raca = rnd.choices(["Branca", "Parda", "Preta", "Amarela", "Indígena"], weights=[0.58, 0.28, 0.12, 0.01, 0.01], k=1)[0]
                 else:
                     raca = rnd.choices(["Branca", "Parda", "Preta", "Amarela", "Indígena"], weights=[0.48, 0.35, 0.14, 0.015, 0.015], k=1)[0]
+                origem_demografica = "sexo_inferido_raca_simulada"
 
             grupo_intersec = categorizar_interseccionalidade(sexo, raca)
 
@@ -379,16 +409,17 @@ def limpar_e_tratar_dados(caminho_csv, max_registros=25000):
                 "uf": uf,
                 "regiao": regiao,
                 "duracao_meses": duracao,
-                "valor_pago": valor
+                "valor_pago": valor,
+                "sexo_raca_origem": origem_demografica
             })
 
-    print(f"Tratamento concluído: {len(dados_tratados)} registros limpos e normalizados.")
+    print(f"[ETL] Tratamento concluído: {len(dados_tratados):,} registros processados.")
     return dados_tratados
 
 
 def carregar_sqlite(dados, sqlite_path="etl/fomento_analitico.db"):
-    """Carrega os dados tratados no SQLite local para testes sem custos."""
-    print(f"Carregando {len(dados)} registros no banco SQLite local...")
+    """Carrega os dados tratados no SQLite local."""
+    print(f"[ETL] Gravando {len(dados):,} registros no SQLite local: {sqlite_path}")
     with sqlite3.connect(sqlite_path) as conn:
         cur = conn.cursor()
 
@@ -410,6 +441,7 @@ def carregar_sqlite(dados, sqlite_path="etl/fomento_analitico.db"):
                 regiao TEXT,
                 duracao_meses INTEGER,
                 valor_pago REAL,
+                sexo_raca_origem TEXT,
                 data_carga TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
@@ -419,128 +451,66 @@ def carregar_sqlite(dados, sqlite_path="etl/fomento_analitico.db"):
                 ano, origem_dado, beneficiario_sexo, beneficiario_raca_cor,
                 categoria_interseccional, modalidade_codigo, nivel_bolsa,
                 grande_area, area_conhecimento, sigla_ies, uf, regiao,
-                duracao_meses, valor_pago
+                duracao_meses, valor_pago, sexo_raca_origem
             ) VALUES (
                 :ano, :origem_dado, :beneficiario_sexo, :beneficiario_raca_cor,
                 :categoria_interseccional, :modalidade_codigo, :nivel_bolsa,
                 :grande_area, :area_conhecimento, :sigla_ies, :uf, :regiao,
-                :duracao_meses, :valor_pago
+                :duracao_meses, :valor_pago, :sexo_raca_origem
             );
         """, dados)
 
-        # Índices para alta performance
+        # Índices para acelerar os filtros por ano, grupo e nível
         cur.execute("CREATE INDEX idx_fato_ano ON fato_bolsas_fomento(ano);")
         cur.execute("CREATE INDEX idx_fato_interseccional ON fato_bolsas_fomento(categoria_interseccional);")
         cur.execute("CREATE INDEX idx_fato_nivel ON fato_bolsas_fomento(nivel_bolsa);")
 
         conn.commit()
-    print("Dados carregados com sucesso no SQLite local.")
+    print("[ETL] Carga no SQLite concluída.")
 
 
 def carregar_postgres(dados, db_uri):
-    """Carrega os dados tratados diretamente no cluster Aiven for PostgreSQL usando psycopg2 ou SQLAlchemy."""
-    print("Conectando ao PostgreSQL na nuvem...")
-
-    # Tenta usar psycopg2 nativo (muito mais rápido e sem dependência obrigatória do SQLAlchemy)
+    """Carrega os dados tratados no PostgreSQL (Aiven) usando psycopg2."""
     try:
         import psycopg2
         import psycopg2.extras
-        has_psycopg2 = True
-    except ImportError:
-        has_psycopg2 = False
+    except ImportError as exc:
+        raise ImportError("Para carregar no PostgreSQL, instale psycopg2-binary: pip install psycopg2-binary") from exc
 
-    if has_psycopg2:
-        conn = psycopg2.connect(db_uri)
-        try:
-            with conn.cursor() as cur:
-                # Criar schema
-                with open("sql/schema.sql", "r", encoding="utf-8") as f:
-                    sql_schema = f.read()
-                cur.execute(sql_schema)
-                conn.commit()
-                print("Tabela e indices criados no PostgreSQL.")
-
-                # Inserção em lotes
-                query = """
-                    INSERT INTO fato_bolsas_fomento (
-                        ano, origem_dado, beneficiario_sexo, beneficiario_raca_cor,
-                        categoria_interseccional, modalidade_codigo, nivel_bolsa,
-                        grande_area, area_conhecimento, sigla_ies, uf, regiao,
-                        duracao_meses, valor_pago
-                    ) VALUES (
-                        %(ano)s, %(origem_dado)s, %(beneficiario_sexo)s, %(beneficiario_raca_cor)s,
-                        %(categoria_interseccional)s, %(modalidade_codigo)s, %(nivel_bolsa)s,
-                        %(grande_area)s, %(area_conhecimento)s, %(sigla_ies)s, %(uf)s, %(regiao)s,
-                        %(duracao_meses)s, %(valor_pago)s
-                    )
-                """
-                psycopg2.extras.execute_batch(cur, query, dados, page_size=1000)
-                conn.commit()
-                print(f"Inseridos {len(dados)} registros com sucesso.")
-
-                # Views analíticas
-                if os.path.exists("sql/views_analiticas.sql"):
-                    with open("sql/views_analiticas.sql", "r", encoding="utf-8") as f:
-                        views_sql = f.read()
-                    cur.execute(views_sql)
-                    conn.commit()
-                    print("Views analiticas criadas no PostgreSQL.")
-
-            print("Carga finalizada com sucesso no PostgreSQL.")
-            return
-        finally:
-            conn.close()
-
-    if db_uri.startswith("postgres://"):
-        db_uri = db_uri.replace("postgres://", "postgresql://", 1)
-
-    if not HAS_SQLALCHEMY:
-        raise ImportError("Para carregar no PostgreSQL, instale psycopg2-binary ou sqlalchemy: pip install psycopg2-binary sqlalchemy")
-
-    engine = create_engine(db_uri)
-    
-    # Criar tabela caso não exista
-    with engine.connect() as conn:
-        with open("sql/schema.sql", "r", encoding="utf-8") as f:
-            sql_schema = f.read()
-        conn.execute(text(sql_schema))
-        conn.commit()
-        print("[+] Schema executado no PostgreSQL.")
-
-    # Inserção em lotes (chunks de 1000 registros para otimizar conexões gratuitas da Aiven)
-    chunk_size = 1000
-    with engine.connect() as conn:
-        for i in range(0, len(dados), chunk_size):
-            chunk = dados[i:i + chunk_size]
-            conn.execute(
-                text("""
-                    INSERT INTO fato_bolsas_fomento (
-                        ano, origem_dado, beneficiario_sexo, beneficiario_raca_cor,
-                        categoria_interseccional, modalidade_codigo, nivel_bolsa,
-                        grande_area, area_conhecimento, sigla_ies, uf, regiao,
-                        duracao_meses, valor_pago
-                    ) VALUES (
-                        :ano, :origem_dado, :beneficiario_sexo, :beneficiario_raca_cor,
-                        :categoria_interseccional, :modalidade_codigo, :nivel_bolsa,
-                        :grande_area, :area_conhecimento, :sigla_ies, :uf, :regiao,
-                        :duracao_meses, :valor_pago
-                    )
-                """),
-                chunk
-            )
+    print("[ETL] Conectando ao PostgreSQL na nuvem...")
+    conn = psycopg2.connect(db_uri)
+    try:
+        with conn.cursor() as cur:
+            with open("sql/schema.sql", "r", encoding="utf-8") as f:
+                cur.execute(f.read())
             conn.commit()
-            print(f"  -> Inseridos registros {i} a {i + len(chunk)}...")
+            print("[ETL] Tabela e índices criados no PostgreSQL.")
 
-    # Aplicação das views analíticas
-    if os.path.exists("sql/views_analiticas.sql"):
-        with engine.connect() as conn:
-            with open("sql/views_analiticas.sql", "r", encoding="utf-8") as f:
-                views_sql = f.read()
-            conn.execute(text(views_sql))
+            query = """
+                INSERT INTO fato_bolsas_fomento (
+                    ano, origem_dado, beneficiario_sexo, beneficiario_raca_cor,
+                    categoria_interseccional, modalidade_codigo, nivel_bolsa,
+                    grande_area, area_conhecimento, sigla_ies, uf, regiao,
+                    duracao_meses, valor_pago, sexo_raca_origem
+                ) VALUES (
+                    %(ano)s, %(origem_dado)s, %(beneficiario_sexo)s, %(beneficiario_raca_cor)s,
+                    %(categoria_interseccional)s, %(modalidade_codigo)s, %(nivel_bolsa)s,
+                    %(grande_area)s, %(area_conhecimento)s, %(sigla_ies)s, %(uf)s, %(regiao)s,
+                    %(duracao_meses)s, %(valor_pago)s, %(sexo_raca_origem)s
+                )
+            """
+            psycopg2.extras.execute_batch(cur, query, dados, page_size=1000)
             conn.commit()
-            print("[+] Views analíticas criadas com sucesso no Aiven PostgreSQL.")
+            print(f"[ETL] {len(dados):,} registros inseridos no PostgreSQL.")
 
-    print("[OK] Carga finalizada com sucesso no Aiven PostgreSQL!")
+            if os.path.exists("sql/views_analiticas.sql"):
+                with open("sql/views_analiticas.sql", "r", encoding="utf-8") as f:
+                    cur.execute(f.read())
+                conn.commit()
+                print("[ETL] Views analíticas criadas no PostgreSQL.")
+    finally:
+        conn.close()
+    print("[ETL] Carga no PostgreSQL concluída.")
 
 
 def main():
@@ -552,12 +522,11 @@ def main():
 
     args = parser.parse_args()
 
-    # Identificação inteligente de bases oficiais presentes na pasta
+    # Localiza as bases oficiais presentes na raiz do projeto
     arquivos_para_processar = []
     if args.input and os.path.exists(args.input):
         arquivos_para_processar.append((args.input, 25000))
     else:
-        # Se existirem os arquivos oficiais da CAPES e do CNPq, processa ambos juntos!
         if os.path.exists("br-capes-concessao-bolsas-ies-2025-2026-04-01.csv"):
             arquivos_para_processar.append(("br-capes-concessao-bolsas-ies-2025-2026-04-01.csv", 15000))
         if os.path.exists("R496486.csv"):
@@ -565,52 +534,52 @@ def main():
 
     if not arquivos_para_processar:
         caminho_padrao = "etl/dados_amostra_fomento.csv"
-        if not os.path.exists(caminho_padrao):
-            print(f"Gerando amostra inicial em {caminho_padrao}...")
-            from generate_sample_data import gerar_amostra
-            gerar_amostra(output_path=caminho_padrao)
-        arquivos_para_processar.append((caminho_padrao, 25000))
+        if os.path.exists(caminho_padrao):
+            arquivos_para_processar.append((caminho_padrao, 25000))
+        else:
+            print("[ETL] Nenhum arquivo CSV encontrado para processamento.")
+            return
 
     dados = []
     for arq, limite in arquivos_para_processar:
         d = limpar_e_tratar_dados(arq, max_registros=limite)
         dados.extend(d)
 
-    # Estatísticas de auditoria
+    # Estatísticas de resumo
     total = len(dados)
     filtro_mni = [d for d in dados if d["categoria_interseccional"] in ["Mulher Negra (Preta/Parda)", "Mulher Indígena"]]
     mulheres_negras_indigenas = len(filtro_mni)
     orcamento_total = sum(d["valor_pago"] for d in dados)
     orcamento_mni = sum(d["valor_pago"] for d in filtro_mni)
+    nao_informado_sexo = sum(1 for d in dados if d["beneficiario_sexo"] == "Não informado")
 
     pct_bolsas = (mulheres_negras_indigenas / total * 100) if total > 0 else 0.0
     pct_orc = (orcamento_mni / orcamento_total * 100) if orcamento_total > 0 else 0.0
+    pct_sexo_ni = (nao_informado_sexo / total * 100) if total > 0 else 0.0
 
-    print("\nResumo da Auditoria (ODS 5 e ODS 18):")
+    print("\nResumo da Auditoria (ODS 5 e ODS 18 - cenários estimados):")
     print(f"- Total de bolsas analisadas: {total:,}")
     print(f"- Orcamento total: R$ {orcamento_total:,.2f}")
-    print(f"- Bolsas para Mulheres Negras e Indigenas: {mulheres_negras_indigenas:,} ({pct_bolsas:.2f}%)")
-    print(f"- Orcamento para Mulheres Negras e Indigenas: R$ {orcamento_mni:,.2f} ({pct_orc:.2f}%)\n")
+    print(f"- Sexo 'Não informado': {nao_informado_sexo:,} ({pct_sexo_ni:.2f}%)")
+    print(f"- Bolsas estimadas p/ MNI: {mulheres_negras_indigenas:,} ({pct_bolsas:.2f}%)")
+    print(f"- Orcamento estimado p/ MNI: R$ {orcamento_mni:,.2f} ({pct_orc:.2f}%)\n")
 
     if args.dry_run:
-        print("Modo dry-run ativado. Nenhuma gravacao efetuada.")
+        print("[ETL] Modo dry-run ativado. Nenhuma gravação efetuada.")
         return
 
-    # Gravacao no SQLite local para testes offline
     carregar_sqlite(dados)
 
-    # Salva copia CSV local tratada
     try:
         with open("etl/dados_amostra_fomento.csv", "w", newline="", encoding="utf-8") as f_out:
             if dados:
                 escritor = csv.DictWriter(f_out, fieldnames=list(dados[0].keys()))
                 escritor.writeheader()
                 escritor.writerows(dados)
-        print("Arquivo CSV tratado atualizado com sucesso.")
+        print("[ETL] Arquivo etl/dados_amostra_fomento.csv atualizado.")
     except Exception as e:
-        print(f"Aviso ao salvar CSV tratado: {e}")
+        print(f"[ETL] Aviso ao salvar CSV tratado: {e}")
 
-    # Gravacao no PostgreSQL Aiven se URI fornecida
     if args.pg_uri:
         carregar_postgres(dados, args.pg_uri)
 
