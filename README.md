@@ -146,8 +146,22 @@ O banco contém a tabela principal `fato_bolsas_fomento` e quatro views analíti
 
 ## 8. Limitações
 
-* **Ausência de sexo e raça individuais na fonte CAPES:** a base de concessões por programa da CAPES não traz sexo nem raça/cor dos bolsistas. No ETL, esses campos foram **simulados** com pesos proporcionais baseados no Censo da Pós-Graduação (Geocapes) e semente fixa (`SEED_GLOBAL = 42` via `hashlib.md5`), garantindo reprodutibilidade entre execuções.
+* **Ausência de sexo e raça individuais na fonte CAPES:** a base de concessões por programa da CAPES não traz sexo nem raça/cor dos bolsistas. No ETL, esses campos foram **simulados** com pesos proporcionais inspirados nos indicadores agregados do [Sistema de Informações Georreferenciadas da CAPES (Geocapes)](https://geocapes.capes.gov.br/) por nível de pós-graduação e semente fixa (`SEED_GLOBAL = 42` via `hashlib.md5`), garantindo reprodutibilidade entre execuções.
 * **Inferência de sexo e ausência de raça no CNPq:** o arquivo de pagamentos do CNPq não traz raça/cor individual (que também foi simulada por nível com semente fixa) e o sexo foi inferido pelo primeiro nome do beneficiário (com `20,32%` dos registros da amostra total marcados como `Não informado` por ambiguidade ou ausência de padrão).
+
+#### Pesos de referência adotados na simulação (ETL)
+
+Como as bases abertas de concessões/pagamentos não informam raça/cor por indivíduo, o script `etl/etl_pipeline.py` adota proporções aproximadas baseadas nos painéis agregados do **Geocapes** (discentes de pós-graduação por sexo e cor/raça):
+
+* **CAPES (sexo + raça/cor por nível):**
+  * **Mestrado / Iniciação Científica:** Feminino (`Branca 29%`, `Parda 16%`, `Preta 8%`, `Amarela 1%`, `Indígena 1%`) | Masculino (`Branca 24%`, `Parda 14%`, `Preta 6%`, `Amarela 0,5%`, `Indígena 0,5%`).
+  * **Doutorado:** Feminino (`Branca 32%`, `Parda 12%`, `Preta 5%`, `Amarela 1%`, `Indígena 0,8%`) | Masculino (`Branca 34%`, `Parda 12%`, `Preta 4%`, `Amarela 0,7%`, `Indígena 0,5%`).
+  * **Pós-Doutorado:** Feminino (`Branca 38%`, `Parda 7%`, `Preta 3%`, `Amarela 1%`, `Indígena 0,2%`) | Masculino (`Branca 46%`, `Parda 8%`, `Preta 3%`, `Amarela 0,6%`, `Indígena 0,2%`).
+* **CNPq (raça/cor por nível, mantendo o sexo inferido pelo nome):**
+  * **Iniciação Científica / Outros:** `Branca 48%`, `Parda 35%`, `Preta 14%`, `Amarela 1,5%`, `Indígena 1,5%`.
+  * **Mestrado:** `Branca 58%`, `Parda 28%`, `Preta 12%`, `Amarela 1%`, `Indígena 1%`.
+  * **Doutorado / Pós-Doutorado:** `Branca 68%`, `Parda 22%`, `Preta 8%`, `Amarela 1,5%`, `Indígena 0,5%`.
+  * **Produtividade em Pesquisa (PQ):** `Branca 82%`, `Parda 13%`, `Preta 3,5%`, `Amarela 1%`, `Indígena 0,5%`.
 * **Marcação de origem demográfica:** a coluna `sexo_raca_origem` identifica em cada linha se a informação foi simulada ou inferida (`simulado`, `sexo_inferido`, `sexo_inferido_raca_simulada`), e o dashboard exibe um aviso permanente sobre o caráter ilustrativo dos recortes por gênero e raça.
 * **Amostragem para o plano gratuito:** a base analítica foi limitada a 30.002 registros (aproximadamente 15 mil por agência) para respeitar o limite de 1 GB do plano gratuito da Aiven.
 * **Diferença de unidade entre as bases:** a CAPES registra cotas institucionais (valor estimado por portaria) e o CNPq registra pagamentos individuais (valor nominal pago), exigindo cautela ao comparar totais combinados.

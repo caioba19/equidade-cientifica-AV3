@@ -31,3 +31,4 @@ Thumbs.db
 
 # Segredos do Streamlit (usar .streamlit/secrets.toml.example como modelo)
 .streamlit/secrets.toml
+app/.streamlit/secrets.toml
